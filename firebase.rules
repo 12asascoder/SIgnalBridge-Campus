@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isStudent() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+    
+    function isRecruiter() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'recruiter';
+    }
+    
+    function isPlacementCell() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'placement_cell';
+    }
+    
+    // Skill Evidence
+    match /skill_evidence/{evidenceId} {
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow create: if isAuthenticated() && isOwner(request.resource.data.studentId);
+      allow update, delete: if isAuthenticated() && isOwner(resource.data.studentId);
+    }
+    
+    // Skill Signals
+    match /skill_signals/{signalId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Failure Attempts
+    match /failure_attempts/{attemptId} {
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow create: if isAuthenticated() && isOwner(request.resource.data.studentId);
+      allow update: if isAuthenticated() && isOwner(resource.data.studentId);
+    }
+    
+    // Recovery Patterns
+    match /recovery_patterns/{patternId} {
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Role Readiness
+    match /role_readiness/{readinessId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Readiness Trajectories
+    match /readiness_trajectories/{trajectoryId} {
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Validation Tasks
+    match /validation_tasks/{taskId} {
+      allow read: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && isOwner(resource.data.studentId);
+    }
+    
+    // Roles
+    match /roles/{roleId} {
+      allow read: if isAuthenticated();
+      allow create: if isRecruiter();
+      allow update, delete: if isRecruiter() && 
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Hiring Simulations
+    match /hiring_simulations/{simId} {
+      allow read: if isAuthenticated() && (
+        isRecruiter() ||
+        isPlacementCell()
+      );
+      allow create: if isRecruiter();
+      allow write: if false; // Only created, not updated
+    }
+    
+    // Bias Metrics
+    match /bias_metrics/{recruiterId} {
+      allow read: if isAuthenticated() && (
+        isOwner(recruiterId) ||
+        isPlacementCell()
+      );
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Cohort Readiness
+    match /cohort_readiness/{cohortId} {
+      allow read: if isAuthenticated() && (
+        isPlacementCell() ||
+        isRecruiter()
+      );
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Early Warnings
+    match /early_warnings/{warningId} {
+      allow read: if isAuthenticated() && (
+        isPlacementCell() ||
+        isRecruiter()
+      );
+      allow write: if false; // Only written by backend/agents
+    }
+    
+    // Courses
+    match /courses/{courseId} {
+      allow read: if isAuthenticated();
+      allow write: if isPlacementCell();
+    }
+    
+    // Course Enrollments
+    match /course_enrollments/{enrollmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isOwner(resource.data.studentId) ||
+        isPlacementCell()
+      );
+    }
+    
+    // Misconception Clusters
+    match /misconception_clusters/{clusterId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only written by agents
+    }
+    
+    // Agent Executions
+    match /agent_executions/{executionId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only written by agents
+    }
+  }
+}
+
